@@ -22,22 +22,19 @@ Set-StrictMode -Version 3.0
 # Classes 
 # ================================================================================================================================
 
-<#
-.SYNOPSIS
-    Converted from AD group to a lighter version for our needs. Also allows us to easily navigate between children and parents
-#>
+# No classes :) Used to have classes for AD Groups and application groups here
 
 
 # ================================================================================================================================
 # Script Variables 
 # ================================================================================================================================
 
-$RunspaceName = "EduWin Manager - $($env:USERNAME)"
+$RunspaceName = "RegOst - $($env:USERNAME)"
 
 # This hashtable will include all shared variables between our GUI and main thread
 # This means it's modified by both this script, and MainWindow.ps1
 $Synced = [hashtable]::Synchronized(@{
-    path = ""                       # The working path of this script, or the parent path
+    Path = ""                       # The working path of this script, or the parent path
     Gui = $null                     # Reference to the Main Window GUI
     Dispatcher = $null              # The dispatcher that handles working in two different threads
 
@@ -46,12 +43,6 @@ $Synced = [hashtable]::Synchronized(@{
     Progress = 0                    # For the progress bar. 0 - 100
     Mode = ""                       # What to display. Default mode is browsing per group
     QueuedEvent = ""                # The event that will be pushed from the GUI, to the main thread
-
-    SelectedGroup = $null           # The selected group in the gui
-    CommitedChanges = @{}           # Once a change has been sent to the main thread
-
-    RootGroup = $null              # Edu Windows - All
-    GroupsDictionary = @{}         # A dictionary containing all groups
 })
 
 
@@ -146,6 +137,9 @@ function Enable-GuiInput {
 # Start new thread/runspace with graphical interface 
 # ================================================================================================================================
 
+# Start with setting path
+$Synced.Path = (get-location).Path
+
 # Start with disposing previous sessions if found:
 Get-runspace -Name $RunspaceName | ForEach-Object { $_.Dispose() }
 
@@ -163,7 +157,7 @@ $guiPipeline = [PowerShell]::Create()
 $guiPipeline.Runspace = $guiRunspace
 
 # Run mainwindow.ps1, which returns a scriptblock. BeginInvoke() runs the scriptblock
-$guiScriptBlock = . "$($Synced.path).ps1"
+$guiScriptBlock = . "$($Synced.Path)\MainWindow.ps1"
 $guiPipeline.AddScript($guiScriptBlock) | Out-Null
 $guiHandle = $guiPipeline.BeginInvoke()
 
@@ -176,11 +170,14 @@ foreach($i in 1..120) {
     if($Synced.Ready -eq $true) {
         $timedOut = $false
         break
+    } elseif($guiPipeline.HadErrors) { # Check if there were any errors loading the GUI
+        break
     }
     Write-Host "Waiting for window to load..."
 }
 if($timedOut) {
-    Write-Error "Loading the window timed out!"
+    Write-Error "Encountered errors while trying to load the GUI!"
+    $guiPipeline.Streams.Error
     $guiPipeline.EndInvoke($guiHandle)
     $guiPipeline.Dispose()
     $guiRunspace.Close()
