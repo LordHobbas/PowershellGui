@@ -7,7 +7,7 @@ $GuiScriptBlock = {
     Add-Type -AssemblyName WindowsBase
 
     # Read the xaml file
-    $xaml = Get-Content "$($Synced.path).xaml"
+    $xaml = Get-Content "$($Synced.path)\MainWindow.xaml"
     $reader = [System.Xml.XmlNodeReader]::new([xml]$xaml)
     $window = [Windows.Markup.XamlReader]::Load($reader)
 
